@@ -1,0 +1,2 @@
+# Micronics Inferno MIC M816 (30fa:1040): acceso para el usuario con sesión activa
+KERNEL=="hidraw*", ATTRS{idVendor}=="30fa", ATTRS{idProduct}=="1040", TAG+="uaccess"
