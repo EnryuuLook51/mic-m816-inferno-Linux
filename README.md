@@ -3,9 +3,10 @@
 Lee y cambia en Linux el nivel de DPI del mouse **Micronics Inferno MIC M816** (USB `30fa:1040`).
 Un solo archivo de Python, sin dependencias.
 
-> **Estado: experimental.** La lectura y la copia de seguridad están probadas en un M816 real.
-> El cambio de nivel, los avisos de los botones y la salida para Waybar solo se han probado con un
-> mouse simulado. Escribe en la memoria del mouse: úsalo bajo tu responsabilidad.
+> **Estado: experimental.** En un M816 real funcionan la lectura, la copia de seguridad y la grabación
+> del nivel en su memoria. Falta confirmar que la velocidad cambia al instante; los avisos de los botones
+> y la salida para Waybar solo se han probado con un mouse simulado.
+> Escribe en la memoria del mouse: úsalo bajo tu responsabilidad.
 
 ## Permisos
 

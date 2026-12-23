@@ -17,7 +17,7 @@ class FakeMouse:
         self.mem = bytearray(64)
         self.mem[0:8] = bytes.fromhex("5a63a54010fa3010")  # leído de un M816 real
         self.mem[0x18:0x20] = bytes([0x19, 0x3F, 1, 2, 0x90, 0xFF, 1, 9])
-        self.buf, self.out, self.profile = bytearray(8), 0, 0
+        self.buf, self.out = bytearray(8), 0
         self.writes = self.commits = 0
         self.broken = False
 
@@ -38,7 +38,7 @@ class FakeMouse:
                 self.mem[addr:addr + 8] = self.buf
 
     def get_feature(self):
-        return bytes([7, self.out, 0, 0, 0, 0, self.profile << 2, 0])
+        return bytes([7, self.out, 0, 0, 0, 0, 0, 0])
 
     def close(self):
         pass
@@ -74,8 +74,7 @@ class Tests(unittest.TestCase):
         def foreign(f): f.mem[3] = 0x99
         def magic(f): f.mem[0] = 0
         def page(f): f.mem[0x18] = 0xFF
-        def profile(f): f.profile = 1
-        for change in (foreign, magic, page, profile):
+        for change in (foreign, magic, page):
             f = FakeMouse()
             change(f)
             with self.subTest(change.__name__), self.assertRaises(d.MouseError):

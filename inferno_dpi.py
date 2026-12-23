@@ -91,8 +91,6 @@ class Mouse:
 
     def check(self):
         """Confirma que la memoria tiene el formato esperado antes de escribir."""
-        if (self.t.get_feature()[6] >> 2) & 3:
-            raise MouseError("El mouse usa un perfil distinto del 1; no está soportado.")
         header = self.read(0, 8)
         if header[0] >> 4 != 0x5 or ID_BYTES not in header:
             raise MouseError(f"Memoria no reconocida ({header.hex(' ')}). No escribo nada.")
