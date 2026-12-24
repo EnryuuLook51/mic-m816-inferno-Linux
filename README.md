@@ -1,4 +1,12 @@
-# inferno-dpi
+# inferno-dpi — Micronics Inferno MIC M816 en Linux
+
+![Módulo de DPI en Waybar](docs/waybar.png)
+
+**English:** Change the DPI of the **Micronics Inferno MIC M816** gaming mouse (USB `30fa:1040`,
+"INSTANT USB GAMING MOUSE") on Linux, from the command line, a rofi menu or Waybar. No Windows software
+needed. Experimental: it writes to the mouse's onboard memory, so use it at your own risk.
+
+**Español:**
 
 Lee y cambia en Linux el DPI del mouse **Micronics Inferno MIC M816** (USB `30fa:1040`).
 Un solo archivo de Python, sin dependencias.
@@ -12,7 +20,20 @@ Solo actúa sobre el identificador USB `30fa:1040`; ignora cualquier otro mouse.
 mismo identificador (por ejemplo, Fantech Kanata S) y no se han probado. Hay M816 de otra revisión
 (`30fa:1440`) que no están soportados. Compruébalo con `lsusb`.
 
-## Permisos
+## Instalación
+
+Necesitas Python 3. `rofi` solo hace falta para el menú.
+
+```bash
+git clone https://github.com/EnryuuLook51/mic-m816-inferno-Linux.git
+cd mic-m816-inferno-Linux
+mkdir -p ~/.local/bin
+ln -s "$PWD/inferno_dpi.py" ~/.local/bin/inferno-dpi
+```
+
+No muevas la carpeta después: el comando apunta a ella. `~/.local/bin` debe estar en tu `PATH`.
+
+Da permiso de acceso al mouse:
 
 ```bash
 sudo cp udev/70-inferno-dpi.rules /etc/udev/rules.d/
@@ -23,7 +44,6 @@ sudo udevadm trigger --subsystem-match=hidraw
 ## Uso
 
 ```bash
-ln -s "$PWD/inferno_dpi.py" ~/.local/bin/inferno-dpi
 inferno-dpi backup     # copia de seguridad, obligatoria antes de cambiar nada
 inferno-dpi status     # DPI actual
 inferno-dpi set 1600   # 400, 800, 1000, 1200, 1400, 1600, 1800, 2000 o 2200
@@ -58,3 +78,7 @@ python3 -m unittest discover -s tests
 Protocolo documentado por [Fantech-Kanata-S-VX9S-RE](https://github.com/froyoandroid/Fantech-Kanata-S-VX9S-RE),
 para un mouse con el mismo identificador USB. Este código es una implementación independiente.
 Proyecto no oficial, sin relación con Micronics.
+
+## Licencia
+
+[MIT](LICENSE)
