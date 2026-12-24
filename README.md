@@ -56,6 +56,18 @@ Para Waybar, copia [`waybar/module.jsonc`](waybar/module.jsonc): clic abre el me
 siguiente y clic central al anterior. El módulo se oculta si el mouse no está conectado, y el proceso duerme
 hasta que cambia el DPI o se conecta o desconecta un dispositivo.
 
+## Adáptalo a tu gusto
+
+Este proyecto nació para un uso personal, así que lo recomendable es que cada uno lo modifique según su
+necesidad. Lo más fácil de cambiar:
+
+- **Valores de DPI:** la lista `CHOICES` en `inferno_dpi.py`. Usa múltiplos de 200, entre 200 y 2400.
+- **Clics, icono y posición:** el bloque de `waybar/module.jsonc` en tu configuración de Waybar.
+
+Si tienes otro mouse, no cambies solo el identificador USB: su memoria puede ser distinta.
+
+*English: this started as a personal tool, so feel free to fork it and adapt it to your needs.*
+
 ## Cómo funciona
 
 El mouse guarda 6 niveles y cada uno tiene un código: DPI = código × 200, del 1 al 12.
