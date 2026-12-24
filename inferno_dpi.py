@@ -75,22 +75,22 @@ def lock():
 
 
 class Mouse:
-    def __init__(self, transport, delay=0.003):
+    def __init__(self, transport, delay=0.003, read_delay=0.001):
         self.t = transport
         self.delay = delay
+        self.read_delay = min(delay, read_delay)  # medido: 0,5 ms aún lee bien, 0 ms falla
 
-    def _mem(self, flags, addr, index=0, value=0, tail=0):
+    def _mem(self, flags, addr, index=0, value=0, tail=0, delay=None):
         self.t.set_feature([7, 0x18, flags, index, addr & 0xFF, addr >> 8, value, tail])
-        time.sleep(self.delay)
+        time.sleep(self.delay if delay is None else delay)
 
     def read(self, addr, count=1):
         out = bytearray()
         for a in range(addr, addr + count):
-            self._mem(0x03, a)
-            self._mem(0x00, a)
-            self._mem(0x05, a)
+            for flags in (0x03, 0x00, 0x05):
+                self._mem(flags, a, delay=self.read_delay)
             out.append(self.t.get_feature()[1])
-            self._mem(0x00, a)
+            self._mem(0x00, a, delay=self.read_delay)
         return bytes(out)
 
     def check(self):
@@ -135,24 +135,25 @@ class Mouse:
             raise MouseError(f"DPI no disponible. Opciones: {', '.join(map(str, CHOICES))}")
         page = self.check()
         values = self.read(DPI_PAGE, 8)
-        if self.read(DPI_PAGE, 8) != values:
-            raise MouseError("Dos lecturas seguidas no coinciden. No escribo nada.")
         fixed = [to_dpi(c) for c in decode(values)[:CUSTOM - 1]]
         stage = next((i + 1 for i, d in enumerate(fixed) if d == dpi and page[1] >> i & 1), CUSTOM)
         mask = page[1] & ~(1 << CUSTOM - 1)
         if stage == CUSTOM:
+            if self.read(DPI_PAGE, 8) != values:
+                raise MouseError("Dos lecturas seguidas no coinciden. No escribo nada.")
             mask |= 1 << CUSTOM - 1
             new = bytearray(values)
             new[3] &= ~(1 << CUSTOM - 1)
             new[7] = new[7] & 0xF0 | dpi // 200
             self._write_page(DPI_PAGE, values, bytes(new))
+            values = bytes(new)
         self._write_page(PAGE, page, bytes([0x18 | stage - 1, mask]) + page[2:])
         # Se confirma siempre: los botones pueden haber cambiado el nivel sin tocar la memoria.
         self._mem(0x10, 0)
         self._mem(0x00, 0)
         self.t.set_feature([7, 0x20, 0, 0, 0, 0, 0, 0])
         time.sleep(self.delay * 7)
-        return stage
+        return {"stage": stage, "dpi": dpi, "stages": [to_dpi(c) for c in decode(values)]}
 
 
 def decode(b):
@@ -228,7 +229,7 @@ def waybar():
                 if line != last:
                     emit(line)
                     last = line
-                ready, _, _ = select.select([transport.fd], [], [], 0.4)
+                ready, _, _ = select.select([transport.fd], [], [], 0.1)
                 event = parse_event(os.read(transport.fd, 64)) if ready else None
                 state = load_json(state_path()) or state
                 if event and event != state["stage"]:
@@ -298,9 +299,8 @@ def main(argv=None):
             if target is None:
                 live = load_json(state_path()).get("dpi") or mouse.status()["dpi"]
                 target = step(live, 1 if a.cmd == "next" else -1)
-            mouse.set_dpi(target)
-            st = mouse.status()
-            save_json(state_path(), {k: st[k] for k in ("stage", "dpi", "stages")})
+            st = mouse.set_dpi(target)
+            save_json(state_path(), st)
             print(f"DPI {st['dpi']}")
         finally:
             transport.close()

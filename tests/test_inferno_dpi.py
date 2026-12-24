@@ -60,8 +60,9 @@ class Tests(unittest.TestCase):
         before = bytes(self.f.mem)
         for dpi in d.CHOICES + d.CHOICES[::-1]:
             with self.subTest(dpi):
-                self.m.set_dpi(dpi)
+                result = self.m.set_dpi(dpi)
                 st = self.m.status()
+                self.assertEqual(result, {k: st[k] for k in result})
                 self.assertEqual(st["dpi"], dpi)
                 self.assertIn(st["stage"], st["enabled"])
                 self.assertEqual(st["stages"][:5], [800, 1000, 1200, 1400, 1600])

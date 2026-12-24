@@ -6,6 +6,12 @@ Un solo archivo de Python, sin dependencias.
 > **Estado: experimental.** Funciona en un M816 real. Los DPI son los nominales, deducidos del software
 > oficial; no se han medido. Escribe en la memoria del mouse: úsalo bajo tu responsabilidad.
 
+## Compatibilidad
+
+Solo actúa sobre el identificador USB `30fa:1040`; ignora cualquier otro mouse. Otras marcas usan ese
+mismo identificador (por ejemplo, Fantech Kanata S) y no se han probado. Hay M816 de otra revisión
+(`30fa:1440`) que no están soportados. Compruébalo con `lsusb`.
+
 ## Permisos
 
 ```bash
