@@ -1,12 +1,10 @@
 # inferno-dpi
 
-Lee y cambia en Linux el nivel de DPI del mouse **Micronics Inferno MIC M816** (USB `30fa:1040`).
+Lee y cambia en Linux el DPI del mouse **Micronics Inferno MIC M816** (USB `30fa:1040`).
 Un solo archivo de Python, sin dependencias.
 
-> **Estado: experimental.** En un M816 real funcionan la lectura, la copia de seguridad y la grabación
-> del nivel en su memoria. Falta confirmar que la velocidad cambia al instante; los avisos de los botones
-> y la salida para Waybar solo se han probado con un mouse simulado.
-> Escribe en la memoria del mouse: úsalo bajo tu responsabilidad.
+> **Estado: experimental.** Funciona en un M816 real. Los DPI son los nominales, deducidos del software
+> oficial; no se han medido. Escribe en la memoria del mouse: úsalo bajo tu responsabilidad.
 
 ## Permisos
 
@@ -19,20 +17,28 @@ sudo udevadm trigger --subsystem-match=hidraw
 ## Uso
 
 ```bash
-./inferno_dpi.py status        # nivel guardado
-./inferno_dpi.py backup        # copia de seguridad, obligatoria antes de cambiar nada
-./inferno_dpi.py next          # nivel siguiente (también prev)
-./inferno_dpi.py set 3         # nivel concreto
-./inferno_dpi.py label 3 1600  # anota el DPI que mediste en ese nivel
-./inferno_dpi.py waybar        # salida JSON continua para Waybar
+ln -s "$PWD/inferno_dpi.py" ~/.local/bin/inferno-dpi
+inferno-dpi backup     # copia de seguridad, obligatoria antes de cambiar nada
+inferno-dpi status     # DPI actual
+inferno-dpi set 1600   # 400, 800, 1000, 1200, 1600, 2000 o 2200
+inferno-dpi next       # siguiente (también prev)
+inferno-dpi menu       # menú de rofi
+inferno-dpi waybar     # salida JSON continua
 ```
 
-Sin una medición anotada, el nivel aparece como `N3`: el programa no adivina el DPI.
+Para Waybar, copia [`waybar/module.jsonc`](waybar/module.jsonc): clic abre el menú, clic derecho pasa al
+siguiente y clic central al anterior.
+
+## Cómo funciona
+
+El mouse guarda 6 niveles y cada uno tiene un código: DPI = código × 200, del 1 al 12.
+Los niveles 1 a 5 no se modifican. Si el DPI elegido no está en ellos, se usa el nivel 6, que solo queda
+habilitado mientras está en uso. El software oficial no ofrece 2200 (código 11), aunque el mouse lo guarda.
 
 ## Protecciones
 
 Antes de escribir comprueba el identificador guardado en la memoria y el formato del bloque de DPI,
-y exige una copia de seguridad. Solo cambia el nivel activo, y verifica el resultado antes de confirmarlo.
+y exige una copia de seguridad. Verifica cada escritura antes de confirmarla.
 
 ## Pruebas
 

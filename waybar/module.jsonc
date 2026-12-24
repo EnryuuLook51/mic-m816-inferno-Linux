@@ -1,0 +1,11 @@
+// Añade "custom/mouse-dpi" a tu lista de módulos y este bloque a la configuración.
+"custom/mouse-dpi": {
+    "exec": "~/.local/bin/inferno-dpi waybar",
+    "return-type": "json",
+    "restart-interval": 5,
+    "format": "󰍽 {}",
+    "hide-empty-text": true,
+    "on-click": "~/.local/bin/inferno-dpi menu",
+    "on-click-right": "~/.local/bin/inferno-dpi next",
+    "on-click-middle": "~/.local/bin/inferno-dpi prev"
+}
