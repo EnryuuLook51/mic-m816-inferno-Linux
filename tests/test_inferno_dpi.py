@@ -1,5 +1,6 @@
 import contextlib
 import io
+import json
 import os
 import sys
 import tempfile
@@ -86,7 +87,7 @@ class Tests(unittest.TestCase):
             self.assertEqual((f.writes, f.commits), (0, 0))
 
     def test_refuses_unknown_dpi(self):
-        for v in (0, 1700, 12800):
+        for v in (0, 1700, 2400, 12800):
             with self.subTest(v), self.assertRaises(d.MouseError):
                 self.m.set_dpi(v)
         self.assertEqual(self.f.writes, 0)
@@ -101,7 +102,7 @@ class Tests(unittest.TestCase):
         self.assertEqual(d.parse_event(bytes([6, 0xF6, 0x83])), 4)
         self.assertIsNone(d.parse_event(bytes([3, 0, 0])))
         self.assertIsNone(d.parse_event(bytes([6, 0, 7])))
-        self.assertEqual([d.step(2200, 1), d.step(400, -1), d.step(1400, 1)], [400, 2200, 400])
+        self.assertEqual([d.step(2200, 1), d.step(400, -1), d.step(600, 1)], [400, 2200, 400])
 
     def test_cli_requires_backup(self):
         with tempfile.TemporaryDirectory() as t, mock.patch.multiple(d, CONFIG=t, RUNTIME=t), \
@@ -112,7 +113,39 @@ class Tests(unittest.TestCase):
             self.assertEqual(self.f.writes, 0)
             d.main(["backup"])
             d.main(["next"])
-            self.assertIn("DPI 2000", out.getvalue())
+            self.assertIn("DPI 1800", out.getvalue())
+
+    def test_waybar_hides_reconnects_and_updates(self):
+        """Desconectado -> vacío; conectado -> DPI; se actualiza al cambiarlo desde otro proceso."""
+        with tempfile.TemporaryDirectory() as t, mock.patch.multiple(d, CONFIG=t, RUNTIME=t):
+            r, w = os.pipe()
+            self.f.fd = r
+            seen, plugged = [], [False, True]
+
+            def connect():
+                if not plugged.pop(0):
+                    raise d.MouseError("desconectado")
+                return self.f
+
+            real_wait = d.wait
+
+            def fake_wait(*fds):
+                if len(fds) == 1:
+                    return set(fds)
+                if len(seen) == 2:
+                    d.save_json(d.state_path(), {"stage": 6, "dpi": 1400, "stages": [1] * 6})
+                elif len(seen) == 3:
+                    raise BrokenPipeError
+                return real_wait(*fds)
+
+            with mock.patch.multiple(d, HidTransport=connect, wait=fake_wait, emit=lambda x: seen.append(json.loads(x)["text"])), \
+                    mock.patch.object(d.time, "sleep"), mock.patch.object(d.os, "_exit", side_effect=SystemExit), \
+                    mock.patch.object(d.sys, "stdout", os.fdopen(os.dup(w), "w")):
+                with self.assertRaises(SystemExit):
+                    d.waybar()
+            os.close(r)
+            os.close(w)
+            self.assertEqual(seen, ["", "1600", "1400"])
 
 
 if __name__ == "__main__":

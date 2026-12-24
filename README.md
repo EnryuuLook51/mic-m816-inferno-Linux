@@ -26,14 +26,15 @@ sudo udevadm trigger --subsystem-match=hidraw
 ln -s "$PWD/inferno_dpi.py" ~/.local/bin/inferno-dpi
 inferno-dpi backup     # copia de seguridad, obligatoria antes de cambiar nada
 inferno-dpi status     # DPI actual
-inferno-dpi set 1600   # 400, 800, 1000, 1200, 1600, 2000 o 2200
+inferno-dpi set 1600   # 400, 800, 1000, 1200, 1400, 1600, 1800, 2000 o 2200
 inferno-dpi next       # siguiente (también prev)
 inferno-dpi menu       # menú de rofi
 inferno-dpi waybar     # salida JSON continua
 ```
 
 Para Waybar, copia [`waybar/module.jsonc`](waybar/module.jsonc): clic abre el menú, clic derecho pasa al
-siguiente y clic central al anterior.
+siguiente y clic central al anterior. El módulo se oculta si el mouse no está conectado, y el proceso duerme
+hasta que cambia el DPI o se conecta o desconecta un dispositivo.
 
 ## Cómo funciona
 

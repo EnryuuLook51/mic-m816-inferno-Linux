@@ -3,11 +3,13 @@
 
 import argparse
 import contextlib
+import ctypes
 import fcntl
 import glob
 import json
 import os
 import select
+import socket
 import subprocess
 import sys
 import time
@@ -19,7 +21,7 @@ HIDIOCGFEAT = 0xC0084807
 STAGES = 6
 DPI_PAGE = 0x10  # [3] quinto bit de cada código, [5..7] dos códigos de 4 bits por byte
 CUSTOM = 6  # nivel reservado para los DPI que no están en los niveles 1 a 5
-CHOICES = [400, 800, 1000, 1200, 1600, 2000, 2200]
+CHOICES = [400, 800, 1000, 1200, 1400, 1600, 1800, 2000, 2200]
 PAGE = 0x18  # [0] nivel activo, [1] máscara de niveles habilitados
 DUMP_SIZE = 0x40
 
@@ -197,7 +199,7 @@ def save_json(path, data):
 
 
 def state_path():
-    return os.path.join(RUNTIME, "inferno-dpi.json")
+    return os.path.join(RUNTIME, "inferno-dpi", "state.json")
 
 
 def waybar_line(state):
@@ -213,39 +215,93 @@ def emit(line):
     print(line, flush=True)
 
 
+def wait(*fds):
+    """Duerme, sin gastar CPU, hasta que haya datos. Avisa si Waybar se cerró."""
+    p = select.poll()
+    p.register(sys.stdout.fileno(), 0)
+    for fd in fds:
+        p.register(fd, select.POLLIN)
+    ready = {fd for fd, _ in p.poll()}
+    if sys.stdout.fileno() in ready:
+        raise BrokenPipeError
+    return ready
+
+
+def watch_state():
+    """inotify sobre la carpeta del estado: despierta cuando otro proceso cambia el DPI."""
+    folder = os.path.dirname(state_path())
+    os.makedirs(folder, exist_ok=True)
+    libc = ctypes.CDLL(None, use_errno=True)
+    fd = libc.inotify_init1(os.O_NONBLOCK | os.O_CLOEXEC)
+    if fd < 0 or libc.inotify_add_watch(fd, os.fsencode(folder), 0x80) < 0:  # IN_MOVED_TO
+        raise OSError(ctypes.get_errno(), "inotify no disponible")
+    return fd
+
+
+def watch_devices():
+    """Avisos del kernel al conectar o desconectar dispositivos."""
+    s = socket.socket(socket.AF_NETLINK, socket.SOCK_DGRAM | socket.SOCK_NONBLOCK, 15)
+    s.bind((0, 1))
+    return s
+
+
+def drain(sock):
+    while True:
+        try:
+            sock.recv(65536)
+        except BlockingIOError:
+            return
+        except OSError:  # cola desbordada: hubo muchos avisos
+            continue
+
+
+def follow(transport, changes, show):
+    """Muestra el DPI mientras el mouse siga conectado."""
+    with lock():
+        st = Mouse(transport).status()
+    state = {k: st[k] for k in ("stage", "dpi", "stages")}
+    while True:
+        show(state)
+        ready = wait(transport.fd, changes)
+        if changes in ready:
+            os.read(changes, 4096)
+            state = load_json(state_path()) or state
+        if transport.fd in ready:
+            event = parse_event(os.read(transport.fd, 64))
+            if event and event != state["stage"]:
+                state = {**state, "stage": event, "dpi": state["stages"][event - 1]}
+                save_json(state_path(), state)
+
+
 def waybar():
-    """Emite una línea JSON cada vez que cambia el DPI; se recupera si se desconecta el mouse."""
+    """Emite una línea JSON cuando cambia el DPI; vacía si el mouse no está conectado."""
     last = None
+
+    def show(state):
+        nonlocal last
+        line = waybar_line(state)
+        if line != last:
+            emit(line)
+            last = line
+
+    changes, devices = watch_state(), watch_devices()
     while True:
         transport = None
+        drain(devices)
         try:
-            with lock():
-                transport = HidTransport()
-                st = Mouse(transport).status()
-            state = {k: st[k] for k in ("stage", "dpi", "stages")}
-            save_json(state_path(), state)
-            while True:
-                line = waybar_line(state)
-                if line != last:
-                    emit(line)
-                    last = line
-                ready, _, _ = select.select([transport.fd], [], [], 0.1)
-                event = parse_event(os.read(transport.fd, 64)) if ready else None
-                state = load_json(state_path()) or state
-                if event and event != state["stage"]:
-                    state = {**state, "stage": event, "dpi": state["stages"][event - 1]}
-                    save_json(state_path(), state)
+            transport = HidTransport()
+            follow(transport, changes, show)
         except BrokenPipeError:
-            return
+            os._exit(0)
         except (MouseError, OSError):
-            line = waybar_line(None)
-            if line != last:
-                emit(line)
-                last = line
-            time.sleep(3)
-        finally:
             if transport:
                 transport.close()
+            show(None)
+            try:
+                wait(devices.fileno())
+            except BrokenPipeError:
+                os._exit(0)
+            time.sleep(1)  # deja que udev termine de dar los permisos
 
 
 def ask(current):
